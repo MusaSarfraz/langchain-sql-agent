@@ -6,10 +6,10 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 from ibm_watsonx_ai.foundation_models import ModelInference
 from ibm_watsonx_ai.metanames import GenTextParamsMetaNames as GenParams
-from ibm_watson_machine_learning.foundation_models.extensions.langchain import WatsonxLLM
 from langchain.agents import AgentType
 from langchain_community.agent_toolkits import create_sql_agent
 from langchain_community.utilities.sql_database import SQLDatabase
+from langchain_ibm import WatsonxLLM
 
 warnings.filterwarnings("ignore")
 load_dotenv()
@@ -18,19 +18,21 @@ load_dotenv()
 class FormattedGraniteLLM(WatsonxLLM):
     """Wrap Granite prompts in the chat format expected by the model."""
 
-    def _call(self, prompt, stop=None, run_manager=None, **kwargs):
-        formatted_prompt = (
+    @staticmethod
+    def _format(prompt: str) -> str:
+        return (
             "<|start_of_role|>user<|end_of_role|>"
             + prompt
             + "<|end_of_text|>\n"
             "<|start_of_role|>assistant<|end_of_role|>"
         )
-        return super()._call(
-            formatted_prompt,
-            stop=stop,
-            run_manager=run_manager,
-            **kwargs,
-        )
+
+    def _generate(self, prompts, *args, **kwargs):
+        return super()._generate([self._format(p) for p in prompts], *args, **kwargs)
+
+    # Agents stream by default, so the streaming path needs the format too.
+    def _stream(self, prompt, *args, **kwargs):
+        yield from super()._stream(self._format(prompt), *args, **kwargs)
 
 
 def require_env(name: str) -> str:
@@ -65,6 +67,14 @@ def build_database() -> SQLDatabase:
 
 
 def build_llm() -> FormattedGraniteLLM:
+    credentials = {
+        "url": os.getenv("WATSONX_URL", "https://us-south.ml.cloud.ibm.com"),
+    }
+    # The Skills Network lab supplies access itself; everywhere else needs a key.
+    project_id = os.getenv("WATSONX_PROJECT_ID", "skills-network")
+    if project_id != "skills-network":
+        credentials["apikey"] = require_env("WATSONX_API_KEY")
+
     model = ModelInference(
         model_id=os.getenv("WATSONX_MODEL_ID", "ibm/granite-4-h-small"),
         params={
@@ -73,15 +83,10 @@ def build_llm() -> FormattedGraniteLLM:
             GenParams.TOP_P: 0.95,
             GenParams.REPETITION_PENALTY: 1.2,
         },
-        credentials={
-            "url": os.getenv(
-                "WATSONX_URL",
-                "https://us-south.ml.cloud.ibm.com",
-            ),
-        },
-        project_id=os.getenv("WATSONX_PROJECT_ID", "skills-network"),
+        credentials=credentials,
+        project_id=project_id,
     )
-    return FormattedGraniteLLM(model=model)
+    return FormattedGraniteLLM(watsonx_model=model)
 
 
 def main():

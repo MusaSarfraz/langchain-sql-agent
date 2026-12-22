@@ -52,7 +52,7 @@ On Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-Fill in your local database values in `.env`.
+Fill in your local database values, your IBM Cloud API key (`WATSONX_API_KEY`) and your watsonx project ID in `.env`. Inside the IBM Skills Network lab, set `WATSONX_PROJECT_ID=skills-network` and no key is needed.
 
 ## Run
 
@@ -70,7 +70,7 @@ For production use, the SQL account should also have the minimum permissions nee
 
 ## Notes
 
-The project uses `ZERO_SHOT_REACT_DESCRIPTION` because it matches the lab environment this implementation was tested in. LangChain APIs evolve, so newer versions may require small import or agent-construction changes.
+The project uses `ZERO_SHOT_REACT_DESCRIPTION` because it matches the lab environment this implementation was tested in. LangChain 1.0 removed this agent type, so `requirements.txt` keeps LangChain below 1.0.
 
 ## License
 
